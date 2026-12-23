@@ -1,0 +1,8 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "ecowatt",
+  "functions": {
+    // JWT는 함수 안에서 auth.getUser()로 검증한다.
+    "collect-log": { "verify_jwt": false }
+  }
+}
