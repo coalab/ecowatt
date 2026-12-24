@@ -2,17 +2,30 @@ import { createClient } from "@supabase/supabase-js";
 import { validate } from "./validate.ts";
 
 // secret key는 Supabase가 함수 환경에 넣어 준다. 코드나 저장소에 적지 않는다.
-const secretKey: string = Deno.env.get("SUPABASE_SECRET_KEYS")
-  ? JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")!)["default"]
-  : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+// 키 이름이 "default"가 아닐 수 있어 첫 번째 secret key, 기존 service_role 순으로 찾는다.
+const keys: Record<string, string> = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+const secretKey: string = keys["default"] ?? Object.values(keys)[0] ??
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, secretKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://ecowatt.coalab.co.kr,https://coalab.github.io")
+// 다른 서비스와 함께 쓰는 프로젝트라 secret 이름에 ECOWATT_ 를 붙인다.
+const ORIGINS = (Deno.env.get("ECOWATT_ALLOWED_ORIGINS") ?? "https://ecowatt.coalab.co.kr")
   .split(",").map((s) => s.trim());
 const MAX_BYTES = 4096;
+
+/** 요청 제한용 IP 해시. 원문 IP는 저장하지 않고, 날짜를 섞어 매일 값이 바뀐다. */
+async function ipHash(req: Request) {
+  const ip = req.headers.get("cf-connecting-ip") ??
+    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(secretKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const day = new Date().toISOString().slice(0, 10);
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(`ecowatt-log|${day}|${ip}`));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 /** 본문을 한도까지만 읽는다 */
 async function readLimited(req: Request) {
@@ -39,7 +52,7 @@ Deno.serve(async (req) => {
   const headers: Record<string, string> = { Vary: "Origin" };
   if (allowed) {
     headers["Access-Control-Allow-Origin"] = origin;
-    headers["Access-Control-Allow-Headers"] = "authorization, apikey, content-type";
+    headers["Access-Control-Allow-Headers"] = "content-type";
     headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
   }
   const reply = (status: number, extra: Record<string, string> = {}) =>
@@ -50,11 +63,6 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return reply(405);
 
   try {
-    const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-    if (!token) return reply(401);
-    const { data, error } = await admin.auth.getUser(token);
-    if (error || !data.user) return reply(401);
-
     const text = await readLimited(req);
     if (text === null) return reply(413);
     let body: unknown;
@@ -66,7 +74,7 @@ Deno.serve(async (req) => {
     const rows = validate(body);
     if (!rows) return reply(400);
 
-    const res = await admin.rpc("record_service_logs", { p_user: data.user.id, p_events: rows });
+    const res = await admin.rpc("record_service_logs", { p_ip_hash: await ipHash(req), p_events: rows });
     if (res.error) {
       console.error("record_service_logs failed", res.error.code); // 코드만 남긴다
       return reply(500);
