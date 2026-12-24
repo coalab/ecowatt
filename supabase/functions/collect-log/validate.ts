@@ -21,7 +21,9 @@ export const EVENTS: Record<string, "info" | "warn" | "error"> = {
 };
 
 const PAGES = ["energy", "carbon", "log"];
-const KEYS = ["event", "page", "duration_ms", "occurred_at"];
+// 유입 경로 허용 값. logger.js의 SOURCES와 같아야 한다.
+export const SOURCES = ["class", "blog", "cafe", "youtube", "sns"];
+const KEYS = ["event", "page", "duration_ms", "occurred_at", "source"];
 export const MAX_BATCH = 10;
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -36,7 +38,8 @@ export function validate(body: unknown, now = Date.now()) {
   const rows = [];
   for (const e of list) {
     if (!isObject(e) || Object.keys(e).some((k) => !KEYS.includes(k))) return null;
-    const { event, page, duration_ms = null, occurred_at } = e;
+    const { event, page, duration_ms = null, occurred_at, source = null } = e;
+    if (source !== null && !(typeof source === "string" && SOURCES.includes(source))) return null;
     if (typeof event !== "string" || !Object.hasOwn(EVENTS, event)) return null;
     if (typeof page !== "string" || !PAGES.includes(page)) return null;
     if (duration_ms !== null &&
@@ -44,7 +47,7 @@ export function validate(body: unknown, now = Date.now()) {
     if (typeof occurred_at !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/.test(occurred_at)) return null;
     const t = Date.parse(occurred_at);
     if (!(t >= now - 86400000 && t <= now + 300000)) return null;
-    rows.push({ event_name: event, level: EVENTS[event], page, duration_ms, occurred_at: new Date(t).toISOString() });
+    rows.push({ event_name: event, level: EVENTS[event], page, duration_ms, occurred_at: new Date(t).toISOString(), source });
   }
   return rows;
 }

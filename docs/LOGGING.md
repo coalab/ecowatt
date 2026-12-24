@@ -15,7 +15,7 @@
 
 ## 2. 기록 항목과 이벤트
 
-`event_name`, `level`, `page`(energy·carbon·log), `duration_ms`(해당할 때만), `occurred_at`(브라우저), `received_at`(서버)
+`event_name`, `level`, `page`(energy·carbon·log), `duration_ms`(해당할 때만), `occurred_at`(브라우저), `received_at`(서버), `source`(page_view의 유입 경로: `?from=class|blog|cafe|youtube|sns`)
 
 | 이벤트 | 레벨 |
 |---|---|

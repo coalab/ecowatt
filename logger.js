@@ -7,6 +7,17 @@
   window.sendLog = function () {};
   if (!cfg.url) return;
 
+  /* 유입 경로(?from=). 정해 둔 값만 기록하고, 공유 링크에 딸려 가지 않게 주소에서 지운다. */
+  var SOURCES = ['class', 'blog', 'cafe', 'youtube', 'sns'], source = null;
+  try {
+    var u = new URL(location.href), from = u.searchParams.get('from');
+    if (from !== null) {
+      if (SOURCES.indexOf(from) !== -1) source = from;
+      u.searchParams.delete('from');
+      history.replaceState(history.state, '', u.href);
+    }
+  } catch (e) { /* 주소 처리 실패는 무시 */ }
+
   var queue = [], timer = null, pausedUntil = 0, sending = false, total = 0, errors = 0, last = {};
 
   function currentPage() {
@@ -25,6 +36,7 @@
       var row = { event: String(event), page: page, occurred_at: new Date(now).toISOString() };
       if (typeof opts.durationMs === 'number' && isFinite(opts.durationMs))
         row.duration_ms = Math.min(600000, Math.max(0, Math.round(opts.durationMs)));
+      if (event === 'page_view' && source) row.source = source;
       queue.push(row);
       if (queue.length > 30) queue.shift();
       schedule(1500);
