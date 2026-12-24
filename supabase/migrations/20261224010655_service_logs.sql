@@ -28,7 +28,7 @@ grant select, insert, delete         on table public.service_logs     to service
 grant select, insert, update, delete on table public.service_log_rate to service_role;
 
 -- 한도 확인과 저장을 한 트랜잭션에서 처리. false = 한도 초과
-create function public.record_service_logs(p_user uuid, p_events jsonb)
+create function public.record_service_logs(p_ip_hash text, p_events jsonb)
 returns boolean
 language plpgsql
 security invoker
@@ -39,11 +39,14 @@ declare
   used integer;
   r    record;
 begin
+  delete from public.service_log_rate where window_start < now() - interval '2 days';
+
   for r in
     select * from (values
-      (1, 'user:' || p_user::text, date_trunc('minute', now()), 60),     -- 사용자당 1분
-      (2, 'all:minute',            date_trunc('minute', now()), 1200),   -- 전체 1분
-      (3, 'all:day',               date_trunc('day',    now()), 50000)   -- 전체 하루(UTC)
+      (1, 'ip:'    || p_ip_hash, date_trunc('minute', now()), 600),   -- IP당 1분
+      (2, 'ipday:' || p_ip_hash, date_trunc('day',    now()), 5000),  -- IP당 하루(UTC)
+      (3, 'all:minute',          date_trunc('minute', now()), 1200),  -- 전체 1분
+      (4, 'all:day',             date_trunc('day',    now()), 20000)  -- 전체 하루(UTC)
     ) as t(ord, bucket, win, lim)
     order by ord
   loop
@@ -66,5 +69,5 @@ begin
 end;
 $$;
 
-revoke all on function public.record_service_logs(uuid, jsonb) from public, anon, authenticated;
-grant execute on function public.record_service_logs(uuid, jsonb) to service_role;
+revoke all on function public.record_service_logs(text, jsonb) from public, anon, authenticated;
+grant execute on function public.record_service_logs(text, jsonb) to service_role;

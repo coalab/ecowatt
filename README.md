@@ -11,7 +11,7 @@
 ※ 결과는 교육용 추정치이며 실제 전기요금(기본요금·누진제·세금)과 다를 수 있습니다.
 
 ## 배포
-Netlify 정적 호스팅(빌드 명령 없음, 게시 폴더는 루트). 커스텀 도메인 `ecowatt.coalab.co.kr`은 Cloudflare DNS의 CNAME(DNS only)으로 연결되어 있습니다. 현재는 Netlify Drop 방식 배포라, 수정 후에는 Netlify에 다시 업로드해야 반영됩니다.
+GitHub Pages 정적 호스팅(빌드 없음, `main` 루트). `main`에 push하면 반영됩니다. 커스텀 도메인 `ecowatt.coalab.co.kr`은 Cloudflare DNS의 CNAME으로 연결되어 있습니다.
 
 ## 사진 출처
 Photo by Sian Wynn-Jones on Unsplash
